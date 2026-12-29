@@ -1,0 +1,38 @@
+name: Keep Star Realms awake (backup ping)
+
+# Second, deliberately minimal schedule at a different minute offset.
+# Gives redundancy if one scheduled run is delayed or dropped by GitHub.
+# Cron minutes: 2, 7, 12, 17, 22, 27, 32, 37, 42, 47, 52, 57.
+
+on:
+  schedule:
+    - cron: '2-59/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-awake-backup
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping health endpoint
+        shell: bash
+        run: |
+          set -uo pipefail
+          url="https://star-realms-online.onrender.com/api/health"
+          for attempt in 1 2 3; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 90 "$url" || true)
+            echo "attempt ${attempt}: HTTP ${code}"
+            if [ "${code}" = "200" ]; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Keep-alive ping failed: ${url}" >&2
+          exit 1
