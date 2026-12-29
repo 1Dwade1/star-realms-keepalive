@@ -2,11 +2,11 @@ name: Keep Star Realms awake (backup ping)
 
 # Second, deliberately minimal schedule at a different minute offset.
 # Gives redundancy if one scheduled run is delayed or dropped by GitHub.
-# Cron minutes: 2, 7, 12, 17, 22, 27, 32, 37, 42, 47, 52, 57.
+# Explicit minute list (avoids relying on "*/5" step syntax in the scheduler).
 
 on:
   schedule:
-    - cron: '2-59/5 * * * *'
+    - cron: '3,8,13,18,23,28,33,38,43,48,53,58 * * * *'
   workflow_dispatch:
 
 permissions:
