@@ -3,6 +3,8 @@ name: Keep Star Realms awake
 # Render free web services spin down after 15 minutes without inbound traffic.
 # This workflow pings /api/health every 5 minutes so the free Java instance
 # stays warm. It only needs the public health URL; no secrets are stored here.
+# A monthly heartbeat commit keeps the repository active so GitHub does not
+# disable the scheduled workflow after 60 days without repository activity.
 
 on:
   schedule:
@@ -10,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: keep-awake
@@ -21,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+
       - name: Ping health endpoint
         shell: bash
         run: |
@@ -36,3 +40,20 @@ jobs:
           done
           echo "Keep-alive ping failed: ${url}" >&2
           exit 1
+
+      - name: Monthly heartbeat commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          month=$(date -u +%Y-%m)
+          current=$(cat .keepalive 2>/dev/null || true)
+          if [ "${month}" = "${current}" ]; then
+            echo "Heartbeat for ${month} already recorded."
+            exit 0
+          fi
+          echo "${month}" > .keepalive
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .keepalive
+          git commit -m "chore: keep-alive heartbeat ${month}"
+          git push
